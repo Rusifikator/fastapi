@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Управление складом</title>
+    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net">
+    <style>
+        body { font-family: sans-serif; margin: 40px; background: #e4e4eb; }
+        .container, .form-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        th { background-color: #454344 !important; color: white; padding: 10px; }
+        input { padding: 8px; margin-right: 10px; border: 1px solid #a7a7a7; border-radius: 4px; }
+        button { padding: 8px 15px; cursor: pointer; border-radius: 4px; border: none; font-weight: bold; }
+        .btn-add { background: #20963c; color: white; }
+        .btn-edit { background: #4a90e2; color: white; margin-right: 5px; }
+        .btn-del { background: #ff0019; color: white; }
+        
+        #modalOverlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; }
+        .modal { background: white; width: 350px; margin: 10% auto; padding: 25px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal h3 { margin-top: 0; }
+        .modal label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .modal input { width: 95%; margin-bottom: 15px; display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="form-container">
+        <h2>Добавить новый товар</h2>
+        <form id="addForm">
+            <input type="text" name="name" placeholder="Название товара" required>
+            <input type="number" step="0.01" name="price" placeholder="Цена" required>
+            <button type="button" class="btn-add" onclick="addItem()">Добавить</button>
+        </form>
+    </div>
+
+    <div class="container">
+        <table id="itemsTable" class="display">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Название</th>
+                    <th>Цена</th>
+                    <th>Дата создания</th>
+                    <th>Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.id }}</td>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.price }} ₽</td>
+                    <td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>
+                        <button class="btn-edit" onclick="openEdit({{ item.id }}, '{{ item.name }}', {{ item.price }})">Ред.</button>
+                        <button class="btn-del" onclick="deleteItem({{ item.id }})">Удалить</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="modalOverlay">
+        <div class="modal">
+            <h3>Редактирование</h3>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <label>Название:</label>
+                <input type="text" id="editName" required>
+                <label>Цена:</label>
+                <input type="number" step="0.01" id="editPrice" required>
+                <div style="text-align: right;">
+                    <button type="button" class="btn-add" onclick="saveEdit()">Сохранить</button>
+                    <button type="button" onclick="closeEdit()" style="background:#888; color:white;">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com"></script>
+    <script src="https://cdn.datatables.net"></script>
+
+
+    <script>
+
+        $(document).ready(function() {
+
+            $('#itemsTable').DataTable({
+                "language": { "url": "https://cdn.datatables.net" },
+                "order": [[ 0, "desc" ]]
+            });
+        });
+
+        function openEdit(id, name, price) {
+            document.getElementById('editId').value = id;
+            document.getElementById('editName').value = name;
+            document.getElementById('editPrice').value = price;
+            document.getElementById('modalOverlay').style.display = 'block';
+
+        }
+
+        function closeEdit() {
+            document.getElementById('modalOverlay').style.display = 'none';
+        }
+
+        async function saveEdit() {
+            const id = document.getElementById('editId').value;
+            const name = document.getElementById('editName').value;
+            const price = document.getElementById('editPrice').value;
+
+            if (!name || !price) {
+                alert("Заполните все поля!");
+                return;
+            }
+
+
+            const res = await fetch(`/items/${id}?name=${encodeURIComponent(name)}&price=${price}`, { 
+                method: 'PUT' 
+            });
+
+
+            if (res.ok) {
+                location.reload();
+            } else {
+                alert("Ошибка при сохранении на сервере");
+            }
+        }
+
+        async function deleteItem(id) {
+            if (confirm('Удалить товар?')) {
+                const res = await fetch(`/items/${id}`, { method: 'DELETE' });
+                if (res.ok) location.reload();
+            }
+        }
+
+        async function addItem() {
+            const nameInput = document.querySelector('input[name="name"]');
+            const priceInput = document.querySelector('input[name="price"]');
+        
+            const name = nameInput.value;
+            const price = priceInput.value;
+
+            if (!name || !price) {
+                alert("Заполните все поля!");
+                return;
+            }
+
+            const res = await fetch(`/items/?name=${encodeURIComponent(name)}&price=${price}`, { method: 'POST' });
+            if (res.ok) location.href = "/";
+        }
+</script>
+
+</body>
+</html>
